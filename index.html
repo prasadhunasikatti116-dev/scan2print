@@ -1,1 +1,77 @@
+<!DOCTYPE html>
+<html lang="kn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScanPrint — Document Upload</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 20px; }
+    .card { max-width: 480px; margin: 24px auto; background: #1e293b; padding: 20px; border-radius: 12px; }
+    h1 { margin: 0 0 8px; font-size: 22px; }
+    .muted { color: #94a3b8; font-size: 14px; margin-bottom: 16px; }
+    label { display: block; margin: 12px 0 6px; font-size: 14px; }
+    input, select, button { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #fff; box-sizing: border-box; }
+    button { margin-top: 16px; background: #16a34a; border: none; font-weight: bold; cursor: pointer; }
+    .status { margin-top: 14px; padding: 10px; border-radius: 8px; background: #0f172a; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1 id="shopName">ScanPrint</h1>
+    <div class="muted" id="shopMeta">Shop ID ಲೋಡ್ ಆಗುತ್ತಿದೆ...</div>
+
+    <label for="customerName">ಗ್ರಾಹಕರ ಹೆಸರು</label>
+    <input id="customerName" type="text" placeholder="ಹೆಸರು ನಮೂದಿಸಿ" />
+
+    <label for="printType">ಪ್ರಿಂಟ್ ವಿಧ</label>
+    <select id="printType">
+      <option value="BW">Black & White Xerox</option>
+      <option value="COLOR">Color Print</option>
+    </select>
+
+    <label for="copies">ಪ್ರತಿಗಳು (Copies)</label>
+    <input id="copies" type="number" min="1" value="1" />
+
+    <label for="fileInput">ಡಾಕ್ಯುಮೆಂಟ್ (PDF / Photo)</label>
+    <input id="fileInput" type="file" accept=".pdf,image/*" />
+
+    <button id="saveBtn" type="button">Order Save ಮಾಡಿ</button>
+    <div class="status" id="statusBox">ಸಿದ್ಧವಾಗಿದೆ.</div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, get, push, set } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    // ನಿಮ್ಮ Firebase Realtime Database config ಇಲ್ಲಿ ಹಾಕಿ
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      databaseURL: "https://YOUR_PROJECT-default-rtdb.firebaseio.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    const params = new URLSearchParams(window.location.search);
+    const shopId = (params.get("shop") || "SID01").toUpperCase();
+
+    const shopNameEl = document.getElementById("shopName");
+    const shopMetaEl = document.getElementById("shopMeta");
+    const statusBox = document.getElementById("statusBox");
+    const saveBtn = document.getElementById("saveBtn");
+
+    async function loadShop() {
+      try {
+        const snap = await get(ref(db, `shops/${shopId}`));
+        if (snap.exists()) {
+          const data = snap.val();
+          shopNameEl.textContent = data.name || shopId;
+          shopMetaEl.textContent = `Shop ID: ${shopId} | B&W: ₹${data.bwRate ?? "-"} | Color: ₹${data.colorRate ?? "-"}`;
+        } else {
+          shopNameEl.textContent = shop
 
