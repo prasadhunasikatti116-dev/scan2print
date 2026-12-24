@@ -3,75 +3,164 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ScanPrint — Document Upload</title>
+  <title>ScanPrint — ಪ್ರಿಂಟ್ ಆರ್ಡರ್</title>
   <style>
-    body { font-family: Arial, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 20px; }
-    .card { max-width: 480px; margin: 24px auto; background: #1e293b; padding: 20px; border-radius: 12px; }
-    h1 { margin: 0 0 8px; font-size: 22px; }
-    .muted { color: #94a3b8; font-size: 14px; margin-bottom: 16px; }
-    label { display: block; margin: 12px 0 6px; font-size: 14px; }
-    input, select, button { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #fff; box-sizing: border-box; }
-    button { margin-top: 16px; background: #16a34a; border: none; font-weight: bold; cursor: pointer; }
-    .status { margin-top: 14px; padding: 10px; border-radius: 8px; background: #0f172a; font-size: 14px; }
+    body { font-family: system-ui, sans-serif; background: #f1f5f9; margin: 0; padding: 16px; }
+    .card { max-width: 440px; margin: auto; background: #fff; padding: 20px; border-radius: 14px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+    .meta { color: #475569; font-size: 13px; margin-bottom: 12px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-top: 10px; }
+    input, select, button { width: 100%; padding: 10px; margin-top: 5px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 15px; box-sizing: border-box; }
+    button { background: #1a73e8; color: #fff; border: none; font-weight: 700; cursor: pointer; margin-top: 14px; }
+    button:disabled { background: #94a3b8; cursor: not-allowed; }
+    .alert { padding: 12px; border-radius: 10px; margin-top: 10px; font-size: 14px; }
+    .alert-err { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .alert-ok { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .total-box { background: #f8fafc; border: 1px solid #e2e8f0; padding: 12px; border-radius: 10px; margin-top: 12px; font-size: 15px; }
   </style>
 </head>
 <body>
   <div class="card">
-    <h1 id="shopName">ScanPrint</h1>
-    <div class="muted" id="shopMeta">Shop ID ಲೋಡ್ ಆಗುತ್ತಿದೆ...</div>
+    <h2 id="shopName" style="margin:0 0 4px;">ಅಂಗಡಿ ಲೋಡ್ ಆಗುತ್ತಿದೆ...</h2>
+    <div id="shopMeta" class="meta"></div>
+    <div id="gateAlert"></div>
 
-    <label for="customerName">ಗ್ರಾಹಕರ ಹೆಸರು</label>
-    <input id="customerName" type="text" placeholder="ಹೆಸರು ನಮೂದಿಸಿ" />
+    <form id="orderForm" style="display:none;">
+      <label>ನಿಮ್ಮ ಹೆಸರು</label>
+      <input id="custName" placeholder="ಉದಾ: ಪ್ರಸಾದ್" required />
 
-    <label for="printType">ಪ್ರಿಂಟ್ ವಿಧ</label>
-    <select id="printType">
-      <option value="BW">Black & White Xerox</option>
-      <option value="COLOR">Color Print</option>
-    </select>
+      <label>ಪ್ರಿಂಟ್ ವಿಧ</label>
+      <select id="printType">
+        <option value="BW">Black & White (B/W)</option>
+        <option value="COLOR">Color</option>
+      </select>
 
-    <label for="copies">ಪ್ರತಿಗಳು (Copies)</label>
-    <input id="copies" type="number" min="1" value="1" />
+      <label>ಪ್ರತಿಗಳ ಸಂಖ್ಯೆ (Copies)</label>
+      <input id="copies" type="number" min="1" max="500" value="1" required />
 
-    <label for="fileInput">ಡಾಕ್ಯುಮೆಂಟ್ (PDF / Photo)</label>
-    <input id="fileInput" type="file" accept=".pdf,image/*" />
+      <label>ಫೈಲ್ ಲಿಂಕ್ (PDF / Photo URL — ತಾತ್ಕಾಲಿಕವಾಗಿ)</label>
+      <input id="fileUrl" type="url" placeholder="https://..." required />
 
-    <button id="saveBtn" type="button">Order Save ಮಾಡಿ</button>
-    <div class="status" id="statusBox">ಸಿದ್ಧವಾಗಿದೆ.</div>
+      <div class="total-box">
+        ಒಟ್ಟು ಮೊತ್ತ: <b id="totalAmt">₹0</b>
+        <div style="font-size:12px; color:#64748b; margin-top:4px;">ದರ: <span id="rateText"></span></div>
+      </div>
+
+      <button id="submitBtn" type="submit">ಆರ್ಡರ್ ಸಲ್ಲಿಸಿ (ಪಾವತಿಗೆ ಸಿದ್ಧ)</button>
+    </form>
+
+    <div id="statusMsg"></div>
   </div>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getDatabase, ref, get, push, set } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-    // ನಿಮ್ಮ Firebase Realtime Database config ಇಲ್ಲಿ ಹಾಕಿ
     const firebaseConfig = {
       apiKey: "YOUR_API_KEY",
       authDomain: "YOUR_PROJECT.firebaseapp.com",
       databaseURL: "https://YOUR_PROJECT-default-rtdb.firebaseio.com",
-      projectId: "YOUR_PROJECT_ID",
-      storageBucket: "YOUR_PROJECT.appspot.com",
-      messagingSenderId: "YOUR_SENDER_ID",
-      appId: "YOUR_APP_ID"
+      projectId: "YOUR_PROJECT"
     };
 
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
 
     const params = new URLSearchParams(window.location.search);
-    const shopId = (params.get("shop") || "SID01").toUpperCase();
+    const shopId = (params.get("shop") || "").trim().toUpperCase();
 
-    const shopNameEl = document.getElementById("shopName");
-    const shopMetaEl = document.getElementById("shopMeta");
-    const statusBox = document.getElementById("statusBox");
-    const saveBtn = document.getElementById("saveBtn");
+    const nameEl = document.getElementById("shopName");
+    const metaEl = document.getElementById("shopMeta");
+    const gateEl = document.getElementById("gateAlert");
+    const formEl = document.getElementById("orderForm");
+    const msgEl = document.getElementById("statusMsg");
 
-    async function loadShop() {
+    let shopData = null;
+
+    function calcAmount() {
+      if (!shopData) return 0;
+      const type = document.getElementById("printType").value;
+      const copies = Math.max(1, Number(document.getElementById("copies").value || 1));
+      const rate = type === "COLOR" ? Number(shopData.colorRate || 10) : Number(shopData.bwRate || 2);
+      const amt = rate * copies;
+      document.getElementById("totalAmt").textContent = "₹" + amt;
+      document.getElementById("rateText").textContent = `B/W ₹${shopData.bwRate || 2} | Color ₹${shopData.colorRate || 10}`;
+      return amt;
+    }
+
+    async function init() {
+      if (!shopId) {
+        nameEl.textContent = "Shop ID ಕಾಣುತ್ತಿಲ್ಲ";
+        gateEl.innerHTML = `<div class="alert alert-err">ಸರಿಯಾದ QR ಲಿಂಕ್ ಬಳಸಿ (ಉದಾ: <code>?shop=SID01</code>).</div>`;
+        return;
+      }
+
+      const snap = await get(ref(db, `shops/${shopId}`));
+      if (!snap.exists()) {
+        nameEl.textContent = shopId;
+        gateEl.innerHTML = `<div class="alert alert-err">ಈ ಅಂಗಡಿ ನೋಂದಣಿಯಾಗಿಲ್ಲ.</div>`;
+        return;
+      }
+
+      shopData = snap.val();
+      nameEl.textContent = shopData.name || shopId;
+      metaEl.textContent = `ID: ${shopId} | ${shopData.area || ""}`;
+
+      const isActive = shopData.status === "ACTIVE";
+      const validTill = Number(shopData.validTill || 0);
+      const notExpired = validTill === 0 ? true : validTill >= Date.now();
+
+      if (!isActive || !notExpired) {
+        gateEl.innerHTML = `<div class="alert alert-err">ಈ ಅಂಗಡಿ ಸದ್ಯಕ್ಕೆ ಬಂದ್ ಇದೆ ಅಥವಾ ಪ್ಲಾನ್ ಅವಧಿ ಮುಗಿದಿದೆ. ಕೌಂಟರ್‌ನಲ್ಲಿ ವಿಚಾರಿಸಿ.</div>`;
+        return;
+      }
+
+      gateEl.innerHTML = `<div class="alert alert-ok">ಅಂಗಡಿ ಸಕ್ರಿಯವಾಗಿದೆ — ಆರ್ಡರ್ ಸಲ್ಲಿಸಬಹುದು.</div>`;
+      formEl.style.display = "block";
+      calcAmount();
+    }
+
+    document.getElementById("printType").addEventListener("change", calcAmount);
+    document.getElementById("copies").addEventListener("input", calcAmount);
+
+    formEl.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("submitBtn");
+      btn.disabled = true;
+
       try {
-        const snap = await get(ref(db, `shops/${shopId}`));
-        if (snap.exists()) {
-          const data = snap.val();
-          shopNameEl.textContent = data.name || shopId;
-          shopMetaEl.textContent = `Shop ID: ${shopId} | B&W: ₹${data.bwRate ?? "-"} | Color: ₹${data.colorRate ?? "-"}`;
-        } else {
-          shopNameEl.textContent = shop
+        const customerName = document.getElementById("custName").value.trim();
+        const printType = document.getElementById("printType").value;
+        const copies = Math.max(1, Number(document.getElementById("copies").value || 1));
+        const fileUrl = document.getElementById("fileUrl").value.trim();
+        const amount = calcAmount();
+
+        const jobRef = push(ref(db, "print_jobs"));
+        await set(jobRef, {
+          shopId,
+          customerName,
+          printType,
+          copies,
+          amount,
+          fileUrl,
+          paymentStatus: "PENDING",
+          printStatus: "LOCKED",
+          status: "WAITING_PAYMENT",
+          createdAt: Date.now()
+        });
+
+        formEl.reset();
+        calcAmount();
+        msgEl.innerHTML = `<div class="alert alert-ok"><b>ಆರ್ಡರ್ ದಾಖಲಾಗಿದೆ!</b><br>Job ID: <code>${jobRef.key}</code><br>ಪಾವತಿ ದೃಢವಾದ ತಕ್ಷಣ ಅಂಗಡಿಯ PC ನಲ್ಲಿ ಪ್ರಿಂಟ್ ಸಿದ್ಧವಾಗುತ್ತದೆ.</div>`;
+      } catch (err) {
+        msgEl.innerHTML = `<div class="alert alert-err">ದೋಷ: ${err.message}</div>`;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>
+
 
