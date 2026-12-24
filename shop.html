@@ -1,1 +1,227 @@
-https://prasadhunasikatti116-dev.github.io/scan2print/super-admin.html](https://prasadhunasikatti116-dev.github.io/scan2print/super-admin.html
+<!DOCTYPE html>
+<html lang="kn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScanPrint - ಅಂಗಡಿ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f4f6f8; margin: 0; padding: 16px; }
+    .box { max-width: 720px; margin: auto; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
+    input, button { padding: 10px; border-radius: 8px; border: 1px solid #ccc; font-size: 15px; box-sizing: border-box; }
+    input { width: 100%; margin: 6px 0 12px; }
+    button { background: #1a73e8; color: #fff; border: none; font-weight: bold; cursor: pointer; }
+    .btn-green { background: #188038; }
+    .btn-red { background: #d93025; }
+    .btn-sm { padding: 6px 12px; font-size: 13px; margin-right: 6px; }
+    .stats { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0; }
+    .stat-card { flex: 1; min-width: 140px; background: #f1f5f9; padding: 12px; border-radius: 10px; text-align: center; }
+    .job { border: 1px solid #e0e0e0; padding: 12px; border-radius: 10px; margin-bottom: 10px; }
+    .job.paid { border-left: 5px solid #188038; background: #f4fbf5; }
+    .job.pending { border-left: 5px solid #f29900; background: #fffdf5; }
+    .job.printed { border-left: 5px solid #5f6368; background: #f8f9fa; opacity: 0.85; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+
+  <!-- 1. ಲಾಗಿನ್ ಸ್ಕ್ರೀನ್ -->
+  <div id="loginView" class="box" style="max-width:400px;">
+    <h2>ಅಂಗಡಿ ಲಾಗಿನ್</h2>
+    <label>Shop ID (ಉದಾ: SID01)</label>
+    <input id="loginShopId" placeholder="SID01" />
+    <label>ಪಾಸ್‌ವರ್ಡ್</label>
+    <input id="loginPass" type="password" placeholder="ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್" />
+    <button id="loginBtn" style="width:100%;">ಲಾಗಿನ್ ಆಗಿ</button>
+    <p id="loginErr" style="color:#d93025; font-size:14px;"></p>
+  </div>
+
+  <!-- 2. ಮೊದಲ ಲಾಗಿನ್ ಪಾಸ್‌ವರ್ಡ್ ಬದಲಾವಣೆ -->
+  <div id="changePassView" class="box hidden" style="max-width:400px;">
+    <h2>ಹೊಸ ಪಾಸ್‌ವರ್ಡ್ ಸೆಟ್ ಮಾಡಿ</h2>
+    <p style="font-size:14px; color:#555;">ಸುರಕ್ಷತೆಗಾಗಿ, ಮೊದಲ ಬಾರಿ ಲಾಗಿನ್ ಆದ ತಕ್ಷಣ ಹೊಸ ಪಾಸ್‌ವರ್ಡ್ ಬದಲಾಯಿಸಿ.</p>
+    <label>ಹೊಸ ಪಾಸ್‌ವರ್ಡ್ (ಕನಿಷ್ಠ 6 ಅಕ್ಷರ)</label>
+    <input id="newPass" type="password" placeholder="ಹೊಸ ಪಾಸ್‌ವರ್ಡ್" />
+    <button id="savePassBtn" style="width:100%;">ಪಾಸ್‌ವರ್ಡ್ ಸೇವ್ ಮಾಡಿ</button>
+  </div>
+
+  <!-- 3. ಮುಖ್ಯ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ -->
+  <div id="dashView" class="box hidden">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <div>
+        <h2 id="shopTitle" style="margin:0;">ಅಂಗಡಿ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್</h2>
+        <small id="shopMeta" style="color:#555;"></small>
+      </div>
+      <button id="logoutBtn" class="btn-red btn-sm">ಲಾಗ್‌ಔಟ್</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat-card">
+        <small>ಒಟ್ಟು ಪ್ರಿಂಟ್‌ಗಳು</small>
+        <h3 id="statPrinted" style="margin:4px 0;">0</h3>
+      </div>
+      <div class="stat-card">
+        <small>ಒಟ್ಟು ವಹಿವಾಟು (₹)</small>
+        <h3 id="statGross" style="margin:4px 0;">₹0</h3>
+      </div>
+      <div class="stat-card">
+        <small>ಬಾಕಿ ಕಮಿಷನ್ (₹)</small>
+        <h3 id="statComm" style="margin:4px 0;">₹0</h3>
+      </div>
+    </div>
+
+    <h3>ಲೈವ್ ಪ್ರಿಂಟ್ ಕ್ಯೂ</h3>
+    <div id="jobList"><p style="color:#666;">ಆರ್ಡರ್‌ಗಳು ಲೋಡ್ ಆಗುತ್ತಿವೆ...</p></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, get, update, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getAuth, signInWithEmailAndPassword, updatePassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      databaseURL: "https://YOUR_PROJECT-default-rtdb.firebaseio.com",
+      projectId: "YOUR_PROJECT"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const auth = getAuth(app);
+
+    let currentShopId = "";
+    let currentShopData = null;
+
+    // URL ನಲ್ಲಿ ?shop=SID01 ಇದ್ದರೆ ಆಟೋ ಫಿಲ್
+    const urlShop = new URLSearchParams(window.location.search).get("shop");
+    if (urlShop) document.getElementById("loginShopId").value = urlShop.toUpperCase();
+
+    function show(id) {
+      ["loginView", "changePassView", "dashView"].forEach(v => {
+        document.getElementById(v).classList.toggle("hidden", v !== id);
+      });
+    }
+
+    document.getElementById("loginBtn").onclick = async () => {
+      const shopId = document.getElementById("loginShopId").value.trim().toUpperCase();
+      const pass = document.getElementById("loginPass").value;
+      const errEl = document.getElementById("loginErr");
+      errEl.textContent = "";
+
+      if (!shopId || !pass) {
+        errEl.textContent = "Shop ID ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ಎರಡನ್ನೂ ಹಾಕಿ.";
+        return;
+      }
+
+      try {
+        // Firebase Auth ನಲ್ಲಿ sid01@scanprint.local ಮಾದರಿಯ ಇಮೇಲ್ ಬಳಸಲಾಗಿದೆ
+        const email = `${shopId.toLowerCase()}@scanprint.local`;
+        await signInWithEmailAndPassword(auth, email, pass);
+
+        const snap = await get(ref(db, `shops/${shopId}`));
+        if (!snap.exists()) throw new Error("ಅಂಗಡಿ ವಿವರ ಸಿಗಲಿಲ್ಲ.");
+
+        currentShopId = shopId;
+        currentShopData = snap.val();
+
+        if (currentShopData.mustChangePassword) {
+          show("changePassView");
+        } else {
+          openDashboard();
+        }
+      } catch (err) {
+        errEl.textContent = "ಲಾಗಿನ್ ವಿಫಲವಾಗಿದೆ: " + err.message;
+      }
+    };
+
+    document.getElementById("savePassBtn").onclick = async () => {
+      const newPass = document.getElementById("newPass").value;
+      if (newPass.length < 6) {
+        alert("ಕನಿಷ್ಠ 6 ಅಕ್ಷರಗಳ ಪಾಸ್‌ವರ್ಡ್ ಹಾಕಿ.");
+        return;
+      }
+      try {
+        await updatePassword(auth.currentUser, newPass);
+        await update(ref(db, `shops/${currentShopId}`), { mustChangePassword: false });
+        openDashboard();
+      } catch (err) {
+        alert("ಪಾಸ್‌ವರ್ಡ್ ಬದಲಾಯಿಸಲು ಆಗಲಿಲ್ಲ: " + err.message);
+      }
+    };
+
+    function openDashboard() {
+      show("dashView");
+      document.getElementById("shopTitle").textContent = currentShopData.name || currentShopId;
+      document.getElementById("shopMeta").textContent = `ID: ${currentShopId} | ${currentShopData.area || ""} | ಕಮಿಷನ್: ${(currentShopData.commissionRate || 0.05) * 100}%`;
+
+      onValue(ref(db, "print_jobs"), (snapshot) => {
+        const listEl = document.getElementById("jobList");
+        listEl.innerHTML = "";
+        const all = snapshot.val() || {};
+        const jobs = Object.entries(all)
+          .map(([id, data]) => ({ id, ...data }))
+          .filter(j => j.shopId === currentShopId)
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+        let printedCount = 0;
+        let gross = 0;
+        let commDue = 0;
+        const rate = currentShopData.commissionRate || 0.05;
+
+        if (!jobs.length) {
+          listEl.innerHTML = "<p style='color:#666;'>ಇನ್ನೂ ಯಾವುದೇ ಆರ್ಡರ್ ಬಂದಿಲ್ಲ.</p>";
+        }
+
+        jobs.forEach(j => {
+          const isPaid = j.paymentStatus === "PAID";
+          const isPrinted = j.status === "PRINTED";
+          if (isPrinted) {
+            printedCount += Number(j.copies || 1);
+            gross += Number(j.amount || 0);
+            commDue += Number(j.amount || 0) * rate;
+          }
+
+          const div = document.createElement("div");
+          div.className = "job " + (isPrinted ? "printed" : (isPaid ? "paid" : "pending"));
+          div.innerHTML = `
+            <div style="display:flex; justify-content:space-between;">
+              <b>${j.customerName || "ಗ್ರಾಹಕ"} (${j.printType || "BW"} × ${j.copies || 1})</b>
+              <b>₹${j.amount || 0}</b>
+            </div>
+            <div style="font-size:13px; color:#444; margin:6px 0;">
+              ಪಾವತಿ: <b>${isPaid ? "✅ PAID" : "🔒 PENDING"}</b> |
+              ಸ್ಥಿತಿ: <b>${isPrinted ? "✅ PRINTED" : (isPaid ? "⏳ PC ಪ್ರಿಂಟ್‌ಗೆ ಸಿದ್ಧ" : "ಪಾವತಿ ಬಾಕಿ")}</b>
+            </div>
+            <div>
+              ${!isPaid ? `<button class="btn-green btn-sm" data-act="pay" data-id="${j.id}">Mark Paid</button>` : ""}
+              ${isPaid && !isPrinted ? `<button class="btn-sm" data-act="print" data-id="${j.id}" data-url="${j.fileUrl || ""}">Open & Print</button>` : ""}
+            </div>
+          `;
+          listEl.appendChild(div);
+        });
+
+        document.getElementById("statPrinted").textContent = printedCount;
+        document.getElementById("statGross").textContent = "₹" + gross.toFixed(0);
+        document.getElementById("statComm").textContent = "₹" + commDue.toFixed(2);
+
+        listEl.querySelectorAll("button").forEach(btn => {
+          btn.onclick = async () => {
+            const id = btn.dataset.id;
+            if (btn.dataset.act === "pay") {
+              await update(ref(db, `print_jobs/${id}`), { paymentStatus: "PAID", status: "WAITING_PRINT", paidAt: Date.now() });
+            } else if (btn.dataset.act === "print") {
+              if (btn.dataset.url) window.open(btn.dataset.url, "_blank");
+              await update(ref(db, `print_jobs/${id}`), { status: "PRINTED", printedAt: Date.now() });
+            }
+          };
+        });
+      });
+    }
+
+    document.getElementById("logoutBtn").onclick = async () => {
+      await signOut(auth);
+      show("loginView");
+    };
+  </script>
+</body>
+</html>
