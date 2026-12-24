@@ -3,11 +3,181 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PrintMitra — Super Admin</title>
-  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <title>ScanPrint - Shop Dashboard</title>
   <style>
-    :root { --bg:#0f172a; --card:#1e293b; --line:#334155; --txt:#f8fafc; --muted:#94a3b8; --acc:#22c55e; --btn:#2563eb; }
-    * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
-    body { margin:0; background:var(--bg); color:var(--txt); padding:16px; }
-    .wrap { max-width:960px; margin:0 auto; display:
+    body { font-family: system-ui, sans-serif; background: #f4f6f9; margin: 0; padding: 20px; }
+    .wrap { max-width: 860px; margin: 20px auto; }
+    .card { background: #fff; padding: 22px; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.08); margin-bottom: 16px; }
+    .login-card { max-width: 420px; margin: 40px auto; }
+    h1, h2 { margin: 0 0 10px; font-size: 20px; }
+    label { display: block; font-size: 14px; margin-top: 12px; font-weight: 600; }
+    input, button { width: 100%; padding: 10px 12px; margin-top: 6px; border-radius: 8px; border: 1px solid #cbd5e1; box-sizing: border-box; font-size: 15px; }
+    button { background: #1d4ed8; color: #fff; border: none; font-weight: 600; cursor: pointer; margin-top: 16px; }
+    button.secondary { background: #334155; width: auto; padding: 8px 14px; margin-top: 0; font-size: 13px; }
+    button.queue-btn { background: #15803d; width: auto; padding: 7px 12px; margin-top: 0; font-size: 13px; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: 10px 8px; text-align: left; }
+    .err { margin-top: 12px; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; padding: 10px; border-radius: 8px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div id="loginBox" class="card login-card">
+    <h1>ಅಂಗಡಿ ಲಾಗಿನ್</h1>
+    <form id="loginForm">
+      <label for="shopIdInput">Shop ID (ಉದಾ: SID01)</label>
+      <input id="shopIdInput" type="text" required placeholder="SID01" />
 
+      <label for="passwordInput">ಪಾಸ್‌ವರ್ಡ್</label>
+      <input id="passwordInput" type="password" required />
+
+      <button id="loginBtn" type="submit">ಲಾಗಿನ್ ಆಗಿ</button>
+    </form>
+    <div id="loginErr" class="err" style="display:none;"></div>
+  </div>
+
+  <div id="dashBox" class="wrap" style="display:none;">
+    <div class="card top">
+      <div>
+        <h1 id="shopHeading">ಅಂಗಡಿ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್</h1>
+        <div id="shopSub" style="color:#64748b;font-size:14px;"></div>
+      </div>
+      <button id="logoutBtn" class="secondary" type="button">ಲಾಗ್ ಔಟ್</button>
+    </div>
+
+    <div class="card">
+      <h2>ಪ್ರಿಂಟ್ ಆರ್ಡರ್‌ಗಳು</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>ಗ್ರಾಹಕ</th>
+              <th>ಪ್ರತಿ / ವಿಧ</th>
+              <th>ಮೊತ್ತ</th>
+              <th>ಪಾವತಿ</th>
+              <th>ಸ್ಥಿತಿ</th>
+              <th>ಕ್ರಿಯೆ</th>
+            </tr>
+          </thead>
+          <tbody id="jobsBody">
+            <tr><td colspan="6">ಲೋಡ್ ಆಗುತ್ತಿದೆ...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getDatabase, ref, query, orderByChild, equalTo, onValue, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "printmitra-app.firebaseapp.com",
+      databaseURL: "https://printmitra-app-default-rtdb.firebaseio.com",
+      projectId: "printmitra-app"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    const params = new URLSearchParams(window.location.search);
+    const presetShop = (params.get("shop") || "").trim().toUpperCase();
+
+    const loginBox = document.getElementById("loginBox");
+    const dashBox = document.getElementById("dashBox");
+    const loginForm = document.getElementById("loginForm");
+    const shopIdInput = document.getElementById("shopIdInput");
+    const passwordInput = document.getElementById("passwordInput");
+    const loginBtn = document.getElementById("loginBtn");
+    const loginErr = document.getElementById("loginErr");
+    const shopHeading = document.getElementById("shopHeading");
+    const shopSub = document.getElementById("shopSub");
+    const jobsBody = document.getElementById("jobsBody");
+    const logoutBtn = document.getElementById("logoutBtn");
+
+    if (presetShop) shopIdInput.value = presetShop;
+
+    let unsubscribeJobs = null;
+
+    function showErr(msg) {
+      loginErr.style.display = "block";
+      loginErr.textContent = `ಲಾಗಿನ್ ವಿಫಲವಾಗಿದೆ: ${msg}`;
+    }
+
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      loginErr.style.display = "none";
+      loginBtn.disabled = true;
+      try {
+        const shopId = shopIdInput.value.trim().toUpperCase();
+        const email = `${shopId.toLowerCase()}@scanprint.local`;
+        await signInWithEmailAndPassword(auth, email, passwordInput.value);
+      } catch (err) {
+        showErr(err.message);
+      } finally {
+        loginBtn.disabled = false;
+      }
+    });
+
+    logoutBtn.addEventListener("click", async () => {
+      if (unsubscribeJobs) unsubscribeJobs();
+      await signOut(auth);
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      if (!user || !user.email) {
+        dashBox.style.display = "none";
+        loginBox.style.display = "block";
+        return;
+      }
+
+      const shopId = user.email.split("@")[0].toUpperCase();
+      loginBox.style.display = "none";
+      dashBox.style.display = "block";
+      shopHeading.textContent = `${shopId} ಡ್ಯಾಶ್‌ಬೋರ್ಡ್`;
+      shopSub.textContent = user.email;
+
+      if (unsubscribeJobs) unsubscribeJobs();
+      const q = query(ref(db, "print_jobs"), orderByChild("shopId"), equalTo(shopId));
+      unsubscribeJobs = onValue(q, (snap) => {
+        const rows = [];
+        snap.forEach((child) => {
+          const id = child.key;
+          const j = child.val();
+          const canQueue = j.paymentStatus === "PAID" && j.status === "WAITING_PAYMENT";
+          rows.push(`
+            <tr>
+              <td>${j.customerName || "-"}</td>
+              <td>${j.copies} / ${j.printType || "BW"}</td>
+              <td>₹${j.amount}</td>
+              <td>${j.paymentStatus}</td>
+              <td>${j.status}</td>
+              <td>
+                ${canQueue ? `<button class="queue-btn" data-id="${id}">Queue Print</button>` : "-"}
+              </td>
+            </tr>
+          `);
+        });
+        jobsBody.innerHTML = rows.length ? rows.join("") : `<tr><td colspan="6">ಯಾವುದೇ ಆರ್ಡರ್ ಇಲ್ಲ.</td></tr>`;
+
+        jobsBody.querySelectorAll(".queue-btn").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            btn.disabled = true;
+            try {
+              await update(ref(db, `print_jobs/${btn.dataset.id}`), { status: "QUEUED" });
+            } catch (err) {
+              alert(`ಅಪ್‌ಡೇಟ್ ವಿಫಲ: ${err.message}`);
+              btn.disabled = false;
+            }
+          });
+        });
+      }, (err) => {
+        jobsBody.innerHTML = `<tr><td colspan="6" style="color:#b91c1c;">ದೋಷ: ${err.message}</td></tr>`;
+      });
+    });
+  </script>
+</body>
+</html>
